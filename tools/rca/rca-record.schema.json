@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qa-ai-level3/rca-record.schema.json",
+  "title": "RCA record",
+  "type": "object",
+  "required": [
+    "scenario_id", "test", "location", "classification", "confidence", "status",
+    "business_severity", "symptom", "evidence", "hypotheses", "alternatives",
+    "validation", "recommended_action", "owner", "ai", "flags", "requires_human_approval"
+  ],
+  "properties": {
+    "scenario_id": { "type": "string", "description": "AE-xx / API-x ids, comma separated" },
+    "test": { "type": "string" },
+    "location": { "type": "string" },
+    "classification": {
+      "enum": ["PRODUCT_DEFECT", "TEST_SCRIPT_DEFECT", "LOCATOR_OR_UI_CHANGE", "TEST_DATA_OR_STATE",
+               "ENVIRONMENT_OR_NETWORK", "TIMING_OR_FLAKINESS", "THIRD_PARTY_DEPENDENCY", "UNKNOWN"]
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "status": { "const": "HYPOTHESIS_PENDING_REVIEW" },
+    "business_severity": { "enum": ["critical", "high", "medium", "low"] },
+    "symptom": { "type": "string" },
+    "first_failure": { "type": "string" },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": { "type": { "type": "string" }, "path": { "type": "string" }, "detail": { "type": "string" } }
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["category", "score", "evidence_for", "evidence_against"],
+        "properties": {
+          "category": { "type": "string" },
+          "score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence_for": { "type": "array", "items": { "type": "string" } },
+          "evidence_against": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "alternatives": { "type": "array", "items": { "type": "string" } },
+    "validation": { "type": "string" },
+    "reproduction": { "type": "string" },
+    "recommended_action": { "type": "string" },
+    "owner": { "type": "string" },
+    "injected_fault": { "type": ["string", "null"] },
+    "ai": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": { "enum": ["deterministic-only", "ai-assisted"] },
+        "provider": { "type": "string" },
+        "model": { "type": "string" },
+        "agreement": { "enum": ["agrees", "disagrees", "not-applicable"] },
+        "error": { "type": "string" },
+        "latency_ms": { "type": "number" },
+        "opinion": { "type": "object" }
+      }
+    },
+    "flags": { "type": "array", "items": { "type": "string" } },
+    "requires_human_approval": { "const": true }
+  }
+}

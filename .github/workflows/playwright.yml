@@ -1,0 +1,96 @@
+name: Playwright QA + AI RCA
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: 'Optional tag filter, e.g. @smoke or @P0'
+        required: false
+        default: ''
+      fault_injection:
+        description: 'Optional: FI-02 or FI-03 to run a fault-injection test'
+        required: false
+        default: ''
+  schedule:
+    - cron: '0 0 * * *' # 00:00 UTC = 05:00 Asia/Karachi (PKT has no DST). Runs from the default branch only.
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      CI: 'true'
+      PW_WORKERS: '2' # keep load on the public site low
+      # Inputs go through env vars, never inlined into scripts (prevents shell injection).
+      FAULT_INJECTION: ${{ github.event.inputs.fault_injection }}
+      GREP_TAG: ${{ github.event.inputs.grep }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # needed so RCA can see the commit diff (HEAD~1)
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Static checks (types + lint)
+        run: npm run check
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright
+        id: tests
+        run: |
+          if [ -n "$FAULT_INJECTION" ]; then
+            npx playwright test --project=fault-injection --grep "$FAULT_INJECTION"
+          elif [ -n "$GREP_TAG" ]; then
+            npx playwright test --grep "$GREP_TAG"
+          else
+            npx playwright test
+          fi
+
+      # Deterministic, model-free. Must work even when tests crashed.
+      - name: Generate deterministic failure bundle
+        if: always()
+        continue-on-error: true
+        run: npm run rca:collect
+
+      # Secrets are NOT given to pull_request runs (untrusted code). Without a key,
+      # the analyzer falls back to deterministic rules and still produces JSON + Markdown.
+      - name: AI-assisted RCA (if configured)
+        if: always()
+        continue-on-error: true
+        env:
+          AI_API_KEY: ${{ github.event_name != 'pull_request' && secrets.AI_API_KEY || '' }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER || 'anthropic' }}
+          AI_MODEL: ${{ vars.AI_MODEL || '' }}
+        run: npm run rca:analyze
+
+      - name: Upload reports and RCA artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+            reports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      # Status propagation: the job result is the TEST result, never the RCA/AI result.
+      - name: Propagate test outcome
+        if: always()
+        run: |
+          echo "Test step outcome: ${{ steps.tests.outcome }}"
+          if [ "${{ steps.tests.outcome }}" != "success" ]; then exit 1; fi

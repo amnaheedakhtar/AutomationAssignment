@@ -1,0 +1,40 @@
+{
+  "name": "qa-ai-level3",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI Level-3 QA capstone: Playwright + TypeScript automation and agentic RCA for automationexercise.com",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --project=ui",
+    "test:api": "playwright test --project=api",
+    "test:rca-unit": "playwright test --project=rca-unit",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:p0": "playwright test --grep @P0",
+    "test:headed": "playwright test --project=ui --headed --workers=1",
+    "smoke:x3": "tsx tools/stability/run-smoke-3x.ts",
+    "fi:02": "cross-env FAULT_INJECTION=FI-02 playwright test --project=fault-injection --grep FI-02",
+    "fi:03": "cross-env FAULT_INJECTION=FI-03 playwright test --project=fault-injection --grep FI-03",
+    "rca:collect": "tsx tools/rca/collect.ts",
+    "rca:analyze": "tsx tools/rca/analyze.ts",
+    "rca": "npm run rca:collect && npm run rca:analyze",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "check": "npm run typecheck && npm run lint"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.17.0",
+    "eslint-plugin-playwright": "^2.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.18.0",
+    "zod": "^3.24.0"
+  }
+}
